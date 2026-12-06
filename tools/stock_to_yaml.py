@@ -9,6 +9,11 @@ Codeplug Editor (RadioFoundry / DM32-nxdn-p25) opens. See docs/alt-firmware.md a
 --zones FILE   keep only the zones whose names are listed in FILE, one per line, in that order ('#' starts a comment).
                Without it, every zone is kept. RadioFoundry's limits: 1024 channels, 68 zones, 80 channels a zone.
 --rx-only      add a receive-only FM channel (in 108-137 MHz the open firmware plays it as AM) to a zone named AIR.
+--extra FILE   add zones and channels from FILE, one channel per line:  ZONE | NAME | RX MHz | TX MHz | KIND [| TONE]
+               KIND: rx (receive only; AM in 108-137 MHz), fm, or ysf. TONE: CTCSS for fm. A NAME already defined
+               (in the file or an earlier line) is reused, so one channel can be in several zones. '#' starts a comment.
+               ysf channels are written as FM: this release's YAML import knows only FM and DMR, so set their Mode to
+               YSF in the Codeplug Editor (the converter lists them).
 
 Each DMR channel gets the TX contact the stock radio really uses (block 0x42/0x43, see decode.tx_contact), not one
 guessed from its name. The converter lists channels whose name suggests a different talkgroup than the stored one,
@@ -59,6 +64,7 @@ def main():
     ap.add_argument('--callsign', default='')
     ap.add_argument('--anonymous', action='store_true', help='placeholder DMR ID 0 and callsign MYCALL, for sharing')
     ap.add_argument('--rx-only', action='append', default=[])
+    ap.add_argument('--extra')
     a = ap.parse_args()
 
     d = open(a.src, 'rb').read()
@@ -75,9 +81,27 @@ def main():
     for z in zones:
         for m in z['mem']:
             if m not in used: used.append(m)
-    extra = []
+    extra = []          # (name, rx, tx, kind, tone)
+    extra_zones = {}    # zone name -> [channel names], in file order
     for spec in a.rx_only:
-        name, f = spec.rsplit('=', 1); extra.append((name.strip()[:16], float(f)))
+        name, f = spec.rsplit('=', 1)
+        extra.append((name.strip()[:16], float(f), float(f), 'rx', None))
+        extra_zones.setdefault('AIR', []).append(name.strip()[:16])
+    ysf_names = []
+    if a.extra:
+        for ln, line in enumerate(open(a.extra), 1):
+            line = line.split('#')[0].strip()
+            if not line: continue
+            f = [x.strip() for x in line.split('|')]
+            if len(f) < 2: sys.exit(f'{a.extra}:{ln}: need at least ZONE | NAME')
+            zone, name = f[0][:16], f[1][:16]
+            if name not in [e[0] for e in extra]:
+                if len(f) < 5: sys.exit(f'{a.extra}:{ln}: new channel {name!r} needs RX | TX | KIND')
+                kind = f[4].lower()
+                if kind not in ('rx', 'fm', 'ysf'): sys.exit(f'{a.extra}:{ln}: KIND must be rx, fm or ysf')
+                extra.append((name, float(f[2]), float(f[3]), kind, f[5] if len(f) > 5 and f[5] else None))
+                if kind == 'ysf': ysf_names.append(name)
+            extra_zones.setdefault(zone, []).append(name)
 
     # each DMR channel's stored TX contact; note where the channel name points at another talkgroup
     clist = D.contact_list(d)
@@ -104,7 +128,9 @@ def main():
     nch = len(used) + len(extra)
     problems = []
     if nch > LIMITS['channels']: problems.append(f'{nch} channels > {LIMITS["channels"]}')
-    if len(zones) + (1 if extra else 0) > LIMITS['zones']: problems.append(f'too many zones ({len(zones)})')
+    if len(zones) + len(extra_zones) > LIMITS['zones']: problems.append(f'too many zones ({len(zones) + len(extra_zones)})')
+    for zn, names in extra_zones.items():
+        if len(names) > LIMITS['per_zone']: problems.append(f'zone {zn} has {len(names)} channels')
     for z in zones:
         if len(z['mem']) > LIMITS['per_zone']: problems.append(f'zone {z["name"]} has {len(z["mem"])} channels')
     if problems: sys.exit('over the open firmware limits: ' + '; '.join(problems))
@@ -131,20 +157,27 @@ def main():
             body = common + [f'rxTone: {tone(c["rxt"])}', f'txTone: {tone(c["txt"])}',
                              f'bandwidth: {"Wide" if f["wide"] else "Narrow"}', 'squelch: !default']
         out += ['      ' + x for x in body]
-    for j, (name, f) in enumerate(extra, len(used) + 1):
+    xid = {}
+    for j, (name, rx, tx, kind, tn) in enumerate(extra, len(used) + 1):
+        xid[name] = f'ch{j}'
+        rxo = kind == 'rx'
         out += ['  - fm:'] + ['      ' + x for x in [
-            f'id: ch{j}', f'name: {q(name)}', f'rxFrequency: {mhz(f)}', f'txFrequency: {mhz(f)}', 'power: Low',
-            'timeout: !default', 'rxOnly: true', 'vox: off', 'rxTone: ~', 'txTone: ~', 'bandwidth: Wide',
+            f'id: ch{j}', f'name: {q(name)}', f'rxFrequency: {mhz(rx)}', f'txFrequency: {mhz(rx if rxo else tx)}',
+            f'power: {"Low" if rxo else "Mid"}', 'timeout: !default', f'rxOnly: {"true" if rxo else "false"}', 'vox: off',
+            'rxTone: ~', f'txTone: {tone(tn) if kind == "fm" else "~"}', f'bandwidth: {"Narrow" if kind == "ysf" else "Wide"}',
             'squelch: !default']]
     out.append('zones:')
     zl = [(z['name'], [chid[m] for m in z['mem']]) for z in zones]
-    if extra: zl.append(('AIR', [f'ch{j}' for j in range(len(used) + 1, nch + 1)]))
+    for zn, names in extra_zones.items():
+        zl.append((zn, [xid[n] for n in names]))
     for i, (name, refs) in enumerate(zl, 1):
         out.append(f'  - {{id: zone{i}, name: {q(name[:16])}, A: [{", ".join(refs)}], B: []}}')
     out.append('...')
     open(a.dst, 'w').write('\n'.join(out) + '\n')
 
     print(f'{a.dst}: {len(zl)} zones, {nch} channels ({sum(chans[n]["dig"] for n in used)} DMR), {len(contacts)} contacts')
+    if ysf_names:
+        print(f'{len(ysf_names)} channels to switch to Mode YSF in the Codeplug Editor: {ysf_names}')
     if no_tg:
         print(f'{len(no_tg)} DMR channels have no stored TX contact: {no_tg[:12]}' + (' ...' if len(no_tg) > 12 else ''))
     if differ:
