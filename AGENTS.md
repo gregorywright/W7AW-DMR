@@ -35,6 +35,8 @@ and the Baofeng manual are ignored. Don't commit anything private: the repo is p
 | `docs/` | Baofeng DM-32UV user manual PDF (2025-02-10) and a `pdftotext` copy, used for fact-checking. **Not in git** (Baofeng's copyright). `docs/README.md` explains how to download them |
 | `README.md` | GitHub landing page |
 | `docs/alt-firmware.md` | Research notes on the open firmware (RadioFoundry / DM32-nxdn-p25): AMBE codec, radio families, rf A/B, releases, installing, codeplug limits and conversion |
+| `docs/open-firmware-codeplug.md` | Shareable instructions for the open-firmware codeplug: no-D-STAR callout, import steps (Read from Radio → Open File zip → Write), DMR ID / YSF source call sign, contents, Fusion test list |
+| `codeplug/open-firmware/` | The open-firmware codeplug `W7AW-DM32UV-openfw.zip` (CSV tables, no DMR ID or callsign), built by `tools/stock_to_yaml.py` from `zones.txt` and `extra.txt` here. Rebuild it after changing either file. **Git-ignored for now** (Greg, 2026-12-06): shared privately until a Fusion tester has tried it; it may later be published or hosted next to Tom's club codeplug |
 | `local/` | **Git-ignored.** Personal plans and scripts for one person's radio |
 | `build/` | Generated files. Safe to delete. |
 

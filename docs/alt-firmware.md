@@ -101,6 +101,9 @@ restart without holding any.)
 
 ## Codeplugs on the open firmware
 
+**Ready-made:** import steps for a Puget Sound codeplug (W7AW club zones plus airband and Fusion, in testing) are in
+[`open-firmware-codeplug.md`](open-firmware-codeplug.md).
+
 **Capacity (RadioFoundry):** 1024 channels, 68 zones of up to 80 channels, 1024 contacts, 76 RX group lists, 16-character
 names. Stock codeplugs with more than this must be trimmed. The tools list what's left out.
 

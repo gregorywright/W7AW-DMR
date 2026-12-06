@@ -12,5 +12,7 @@ docs/*.pdf
 docs/manual.txt
 # The club codeplug is not published here: download it from the W7AW codeplug page (see README.md)
 codeplug/*.data
+# The open-firmware codeplug built from it: shared privately while it's tested (see docs/open-firmware-codeplug.md)
+codeplug/open-firmware/
 # Personal, setup-specific scripts and files: never committed
 local/
