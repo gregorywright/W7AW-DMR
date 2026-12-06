@@ -158,7 +158,20 @@ Make edits in the Baofeng CPS.
     member was added, so it may be members + 1 (unconfirmed). Per the spec, preserve `+0x15..0x19` exactly.
   - **At most 32 scan lists.** A codeplug that already has 32 needs one deleted before a new one can be added.
   - Scanning works on channels that aren't in any zone.
-- The channel-to-talkgroup link was not decoded. The sheet takes the talkgroup from the
+- **Block IDs (2026-12-06):** every 4 KiB page of the `.data` file ends with its logical block ID at `+0xFFF`
+  (as in the infamy spec's block inventory). Find blocks by ID, not by fixed offset: `decode.block(d, id)`.
+  In the files seen so far: `0x04` settings at `0x5000`, `0x11` scan lists `0x8000`, `0x42`/`0x43` TX contacts `0xf000`/`0x10000`,
+  `0x5c` zones `0x11000`, `0x44` contacts `0x1c000`, `0x12` channels `0x21000`, `0x67` radio IDs `0x6000`.
+- **A DMR channel's TX contact (talkgroup) is NOT in its channel record.** It's in block `0x42` (channels 1–2047, at
+  `2*(n-1)`) or `0x43` (2048+, at `2*(n & 0x7FF)`). Each entry is 2 bytes: contact index = `((b0 >> 4) << 8) | b1`, 1-based into the
+  block `0x44` contact list in stored order (deleted slots keep their position), 0 = none (`decode.tx_contact`).
+- **Radio ID 1** (CPS Digital → DMR ID, row 1) is in block `0x67`: 3-byte LE ID at `+0x10`, then the name (`decode.radio_id`).
+- **Lesson: don't guess talkgroups from channel names.** Checked against the stored link on a 2,214-DMR-channel
+  codeplug, name matching was right for 2,054 channels and wrong or missing for 160. Some codeplugs use different
+  labels on purpose ("Metro 2" → TG `Local 2` 3166, "Sim …" → `Simplex 99`, "N.America 2" vs contact `N America 2`),
+  and some have real off-by-one typos ("TAC 3-2" → TAC 310-2). `tools/stock_to_yaml.py` uses the stored link and
+  lists every name/link mismatch. Name-derived talkgroups on the reference sheet (`tools/build.py`) should move to
+  the stored link too. The sheet takes the talkgroup from the
   channel name instead (`"Seattle 1 SWE"` &rarr; talkgroup `Seattle 1` + zone suffix `SWE`).
   SeattleDMR codeplugs follow this naming.
 - Zone channel numbers match the radio's `Ch` numbers within the zone (position 1-based).

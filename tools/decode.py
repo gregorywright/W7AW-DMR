@@ -131,6 +131,41 @@ def keys(d):
     return dict(buttons=out, long_press_raw=raw, long_press_s=raw + 1 if raw <= 4 else None)
 
 
+# ---- block IDs, TX contacts, radio ID -----------------------------------------
+# Every 4 KiB page ends with its logical block ID at +0xFFF (infamy/DM32-Protocol-Spec 07-BLOCK-INVENTORY.md).
+# Block 0x42/0x43 holds each channel's TX contact (2 bytes per channel), block 0x44 the contact list, 0x67 radio IDs.
+def block(d, block_id):
+    """Offset of the first 4K page whose ID byte is block_id, or None."""
+    return next((p for p in range(0, len(d), 0x1000) if d[p + 0xFFF] == block_id), None)
+
+
+def contact_list(d):
+    """Contacts in stored order, 1-based by list position: [(name, id) or None, ...]. Index 0 is unused."""
+    out, base = [None], block(d, 0x44)
+    o = base + 2
+    while o + 24 <= base + 0xFFF:
+        nm = d[o:o + 16].split(b'\0')[0]
+        out.append((nm.decode('latin1'), int.from_bytes(d[o + 17:o + 20], 'little'))
+                   if nm and nm[0] != 0xFF and all(32 <= c < 127 for c in nm) else None)
+        o += 24
+    return out
+
+
+def tx_contact(d, n):
+    """The stock TX contact number (1-based into contact_list) of channel n, 0 for none.
+    Spec: channels 1-2047 in block 0x42 at 2*(n-1), 2048+ in block 0x43 at 2*(n & 0x7FF); 12-bit index."""
+    o = block(d, 0x42) + 2 * (n - 1) if n <= 2047 else block(d, 0x43) + 2 * (n & 0x7FF)
+    return ((d[o] >> 4) << 8) | d[o + 1]
+
+
+def radio_id(d):
+    """(DMR ID, name) of the first radio ID in block 0x67, as the CPS's Digital -> DMR ID row 1."""
+    o = block(d, 0x67)
+    if o is None: return None
+    n = int.from_bytes(d[o + 0x10:o + 0x13], 'little')
+    return n, d[o + 0x13:o + 0x23].split(b'\0')[0].decode('latin1').strip()
+
+
 def main(src, dst):
     d = open(src, 'rb').read()
     ch = channels(d)
