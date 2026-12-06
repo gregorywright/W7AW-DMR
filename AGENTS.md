@@ -175,6 +175,10 @@ Make edits in the Baofeng CPS.
   channel name instead (`"Seattle 1 SWE"` &rarr; talkgroup `Seattle 1` + zone suffix `SWE`).
   SeattleDMR codeplugs follow this naming.
 - Zone channel numbers match the radio's `Ch` numbers within the zone (position 1-based).
+- **Lesson: the open-firmware Codeplug Editor's YAML is FM/DMR only.** It turns a YSF channel into a receive-only DMR
+  channel and drops the DG-IDs. For any codeplug with YSF (or other non-FM/DMR) channels, give the user the CSV zip
+  (`tools/stock_to_yaml.py … out.zip`), which carries `Mode` and the YSF columns. Details: `docs/alt-firmware.md`,
+  "Codeplugs on the open firmware".
 
 ## Radio / programming setup (for reference)
 

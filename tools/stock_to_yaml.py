@@ -2,18 +2,26 @@
 """Convert a Baofeng DM-32UV stock CPS codeplug (.data) into a qdmr-style YAML codeplug that the open-firmware
 Codeplug Editor (RadioFoundry / DM32-nxdn-p25) opens. See docs/alt-firmware.md and RadioFoundry docs/spec/qdmr-yaml.md.
 
-  stock_to_yaml.py IN.data OUT.yaml [--zones FILE] [--dmr-id N] [--callsign CALL] [--anonymous] [--rx-only "NAME=MHz" ...]
+  stock_to_yaml.py IN.data OUT.yaml|OUT.zip [--zones FILE] [--dmr-id N] [--callsign CALL] [--anonymous] [--rx-only "NAME=MHz" ...]
 
 --anonymous    write a placeholder radio ID (0, "MYCALL") instead of the one in the file: use it for a codeplug you share.
 
 --zones FILE   keep only the zones whose names are listed in FILE, one per line, in that order ('#' starts a comment).
                Without it, every zone is kept. RadioFoundry's limits: 1024 channels, 68 zones, 80 channels a zone.
 --rx-only      add a receive-only FM channel (in 108-137 MHz the open firmware plays it as AM) to a zone named AIR.
---extra FILE   add zones and channels from FILE, one channel per line:  ZONE | NAME | RX MHz | TX MHz | KIND [| TONE]
-               KIND: rx (receive only; AM in 108-137 MHz), fm, or ysf. TONE: CTCSS for fm. A NAME already defined
-               (in the file or an earlier line) is reused, so one channel can be in several zones. '#' starts a comment.
-               ysf channels are written as FM: this release's YAML import knows only FM and DMR, so set their Mode to
-               YSF in the Codeplug Editor (the converter lists them).
+--extra FILE   add zones and channels from FILE, one channel per line:  ZONE | NAME | RX MHz | TX MHz | KIND [| OPT]
+               KIND: rx (receive only; AM in 108-137 MHz), fm, or ysf. OPT: the CTCSS tone for fm, the TX DG-ID for ysf.
+               A NAME already defined (in the file or an earlier line) is reused, so one channel can be in several
+               zones. '#' starts a comment.
+
+Output format, chosen by the OUT file name:
+  OUT.zip   (recommended) the Codeplug Editor's own "zip of CSV tables": contacts.csv, channels.csv, zones.csv. It
+            carries every channel mode (FM, DMR, AM, YSF) and the YSF settings (DG-IDs), so nothing needs editing.
+            It holds no DMR ID: Read from Radio (or open a codeplug) in the editor first, then Open File this zip.
+            The import replaces the editor's contacts, channels and zones and keeps the radio settings and your ID.
+  OUT.yaml  qdmr-style YAML with your radio ID. In release 2026.12.05 the editor's YAML import and export know only FM
+            and DMR: YSF channels arrive as FM (set Mode YSF and DG-IDs by hand), and an editor-saved YAML turns YSF
+            channels into DMR. Don't round-trip YSF through YAML.
 
 Each DMR channel gets the TX contact the stock radio really uses (block 0x42/0x43, see decode.tx_contact), not one
 guessed from its name. The converter lists channels whose name suggests a different talkgroup than the stored one,
@@ -100,6 +108,8 @@ def main():
                 kind = f[4].lower()
                 if kind not in ('rx', 'fm', 'ysf'): sys.exit(f'{a.extra}:{ln}: KIND must be rx, fm or ysf')
                 extra.append((name, float(f[2]), float(f[3]), kind, f[5] if len(f) > 5 and f[5] else None))
+                if kind == 'ysf' and extra[-1][4] and not extra[-1][4].isdigit():
+                    sys.exit(f'{a.extra}:{ln}: the ysf option is a TX DG-ID number (0-99)')
                 if kind == 'ysf': ysf_names.append(name)
             extra_zones.setdefault(zone, []).append(name)
 
@@ -134,6 +144,13 @@ def main():
     for z in zones:
         if len(z['mem']) > LIMITS['per_zone']: problems.append(f'zone {z["name"]} has {len(z["mem"])} channels')
     if problems: sys.exit('over the open firmware limits: ' + '; '.join(problems))
+
+    if a.dst.lower().endswith('.zip'):
+        write_csv_zip(a.dst, d, chans, used, zones, extra, extra_zones, tg_of, clist, contacts)
+        print(f'{a.dst}: {len(zones) + len(extra_zones)} zones, {nch} channels '
+              f'({sum(chans[n]["dig"] for n in used)} DMR, {sum(e[3] == "ysf" for e in extra)} YSF), {len(contacts)} contacts')
+        report(no_tg, differ)
+        return
 
     out = ['---', 'version: 0.15.1', 'settings:', '  defaultID: id1', 'radioIDs:',
            f'  - dmr: {{id: id1, name: {q(a.callsign or "MYCALL")}, number: {a.dmr_id or 0}}}', 'contacts:']
@@ -178,11 +195,58 @@ def main():
     print(f'{a.dst}: {len(zl)} zones, {nch} channels ({sum(chans[n]["dig"] for n in used)} DMR), {len(contacts)} contacts')
     if ysf_names:
         print(f'{len(ysf_names)} channels to switch to Mode YSF in the Codeplug Editor: {ysf_names}')
+    report(no_tg, differ)
+
+
+def report(no_tg, differ):
     if no_tg:
         print(f'{len(no_tg)} DMR channels have no stored TX contact: {no_tg[:12]}' + (' ...' if len(no_tg) > 12 else ''))
     if differ:
         print(f'{len(differ)} DMR channels whose name suggests another talkgroup than the stored one (kept as stored):')
         for x in differ: print('   ', x)
+
+
+def write_csv_zip(dst, d, chans, used, zones, extra, extra_zones, tg_of, clist, contacts):
+    """The Codeplug Editor's multi-table CSV import (its csv.js: header names, '|' between references)."""
+    import csv, io, zipfile
+
+    def table(header, rows):
+        buf = io.StringIO()
+        w = csv.writer(buf, lineterminator='\r\n')
+        w.writerow(header); w.writerows(rows)
+        return buf.getvalue()
+
+    num = lambda f: f"{f:.5f}".rstrip('0').rstrip('.')
+    ct = lambda t: '' if not t else (t + 'N' if t.startswith('D') and t[-1] not in 'NI' else t)
+    contact_rows = [[k, clist[i][0][:16], clist[i][1], 'Group', ''] for k, i in enumerate(contacts, 1)]
+    H = ['Number', 'Name', 'Mode', 'RX Frequency (MHz)', 'TX Frequency (MHz)', 'Power', 'Bandwidth (kHz)', 'RX Tone',
+         'TX Tone', 'Color Code', 'Timeslot', 'TX Contact', 'RX Only', 'YSF DT', 'RX DG-ID', 'TX DG-ID', 'Destination']
+    rows, name_of = [], {}
+    for k, n in enumerate(used, 1):
+        c, f = chans[n], raw_flags(d, n)
+        name_of[n] = c['name'][:16]
+        common = [k, name_of[n], 'DMR' if c['dig'] else 'FM', num(c['rx']), num(c['tx']), f['power']]
+        if c['dig']:
+            rows.append(common + ['12.5', '', '', c['cc'], c['slot'], clist[tg_of[n]][0][:16] if n in tg_of else '',
+                                  'Yes' if f['rx_only'] else 'No', '', '', '', ''])
+        else:
+            rows.append(common + ['25' if f['wide'] else '12.5', ct(c['rxt']), ct(c['txt']), '', '', '',
+                                  'Yes' if f['rx_only'] else 'No', '', '', '', ''])
+    for k, (name, rx, tx, kind, opt) in enumerate(extra, len(used) + 1):
+        if kind == 'rx':
+            mode = 'AM' if 108 <= rx < 137 else 'FM'
+            rows.append([k, name, mode, num(rx), num(rx), 'Low', '25', '', '', '', '', '', 'Yes', '', '', '', ''])
+        elif kind == 'fm':
+            rows.append([k, name, 'FM', num(rx), num(tx), 'Mid', '25', '', opt or '', '', '', '', 'No', '', '', '', ''])
+        else:
+            rows.append([k, name, 'YSF', num(rx), num(tx), 'Mid', '12.5', '', '', '', '', '', 'No',
+                         'V/D-1', 0, opt or 0, ''])
+    zone_rows = [[z['name'][:16], '|'.join(name_of[m] for m in z['mem'])] for z in zones]
+    zone_rows += [[zn[:16], '|'.join(names)] for zn, names in extra_zones.items()]
+    with zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) as z:
+        z.writestr('contacts.csv', table(['Number', 'Name', 'ID', 'Call Type', 'Timeslot'], contact_rows))
+        z.writestr('channels.csv', table(H, rows))
+        z.writestr('zones.csv', table(['Name', 'Channels'], zone_rows))
 
 
 if __name__ == '__main__':

@@ -104,8 +104,20 @@ restart without holding any.)
 **Capacity (RadioFoundry):** 1024 channels, 68 zones of up to 80 channels, 1024 contacts, 76 RX group lists, 16-character
 names. Stock codeplugs with more than this must be trimmed. The tools list what's left out.
 
-**Formats the editor reads and writes:** its own `.bin`, CSV and **qdmr YAML**. A community CHIRP driver also exists
-(linked in the DM32-nxdn-p25 README, beta).
+**Formats the editor reads and writes:** its own `.bin`, CSV (one file per table, or a `.zip` of them) and **qdmr YAML**.
+A community CHIRP driver also exists (linked in the DM32-nxdn-p25 README, beta).
+
+**The editor's YAML carries FM and DMR channels only** (release `v2026.12.05-31479366`, `js/codeplug/qdmr.js`). A YSF
+(Fusion) channel saved to YAML comes back as a receive-only DMR channel, and its DG-IDs are lost. The CSV tables carry
+every mode (a `Mode` column: FM, DMR, AM, YSF, NXDN, P25 and others) plus the YSF columns `YSF DT`, `RX DG-ID`,
+`TX DG-ID` and `Destination` (`js/codeplug/csv.js`). So for a codeplug with Fusion (or any non-FM/DMR) channels, use
+the CSV zip.
+
+**Importing a CSV zip** (made by `tools/stock_to_yaml.py` when the output name ends in `.zip`): the zip has no radio
+settings or DMR ID, so first **Read from Radio** (or open your own `.bin`), then **Open File** and pick the zip, then
+**Write to Radio**. The import replaces the contacts, channels and zones with the file's; records not in the file are
+removed. Checked by running the editor's own import and write code on a 745-channel zip: all 6 YSF channels kept their
+mode and TX DG-IDs.
 
 **Converting a stock codeplug:**
 
@@ -161,12 +173,13 @@ line and records receive counters for bug reports.
 
 ## Sharing a codeplug
 
-**Share the YAML file, not a `.bin`.**
+**Share the YAML file or CSV zip, not a `.bin`.** Use the zip if the codeplug has YSF channels. The zip holds no DMR
+ID or callsign.
 
 | Format | Tie to the firmware version | Use for |
 |---|---|---|
 | **YAML** (qdmr-style, with an optional `radioFoundry` block) | Loose. Its spec (RadioFoundry `docs/spec/qdmr-yaml.md`) round-trips with qdmr, and keys an editor doesn't know are ignored | **Sharing** |
-| CSV export | Loose | Channel lists. A bug that dropped P25 data on CSV export was fixed 2026-12-05 (DM32-nxdn-p25 #264), so prefer YAML |
+| CSV export / zip | Loose | **Codeplugs with YSF or other non-FM/DMR channels**, which the editor's YAML drops (see above). A bug that dropped P25 data on CSV export was fixed 2026-12-05 (DM32-nxdn-p25 #264) |
 | `.bin` codeplug image / radio read-back | Tight. Use the editor from the **same release** as the firmware. RadioFoundry plans a new "native" storage format | Your own backups |
 
 Encryption keys are never exported. Radio-wide settings (keys, display, squelch defaults) aren't in the codeplug.
