@@ -307,7 +307,7 @@ Background, not for printing (firmware research; community sources that disagree
   remove features" (inferred), one more reason to wait.
 - Unofficial firmware and flash tools can erase data unique to the radio (community sources).
 - Recovery (two sources): battery out, hold SK1 + PTT, reattach the battery and power on, then reflash the correct file.
-- Greg's radio shows `DM32.NRF.01.048`; no public source lists an NRF 048 build. Whether the file header records the
+- Greg's radio shows `DM32.NRF.01.049` (an earlier note said 048, a misread), which the flasher's codec list includes. Whether the file header records the
   firmware of the radio it was read from is unknown (inferred from Baofeng's sample file).
 
 ### Section 11: where to get help
@@ -343,7 +343,7 @@ Always print "check the calendar for current details". **The club's own pages di
   PDF's title is "W7AW DM-32UV Cheat Sheet"). Default: once the Starter Guide and the fixed Reference Sheet exist, Greg asks
   Tom to update the link.
 - **Box contents** (section 1). Default: list only what Greg's box held.
-- **Does the club codeplug work on every firmware?** Confirmed only on Greg's radio (`DM32.NRF.01.048`, parrot test);
+- **Does the club codeplug work on every firmware?** Confirmed only on Greg's radio (`DM32.NRF.01.049`, parrot test);
   no source says either way for other builds. Default: the guide says to get the radio working with the club file first
   and to ask at the Elmers' Breakfast if it misbehaves; it doesn't promise the file fits every radio.
 - Does P1 wrap from zone 102 back to zone 1? One user reports a freeze on older firmware. Default: left off the guide.

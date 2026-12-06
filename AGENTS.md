@@ -224,7 +224,7 @@ Baofeng guide, or a club/SeattleDMR page.** Mark anything else as unverified, or
   Breakfast and the club meeting.
 - Firmware: a warning box. Say what we found (the variants and the soft-brick risk), **get the radio working first**, and
   if you do update, know exactly which firmware you need. Print no version numbers. The version is shown at
-  Menu (blue key) → Settings → Device Info → **Versions**. Greg's radio is `DM32.NRF.01.048`.
+  Menu (blue key) → Settings → Device Info → **Versions**. Greg's radio is `DM32.NRF.01.049` (corrected 2026-12-06; an earlier reading of 048 was a misread).
 - NOAA: in West Seattle **WX4 (162.425, shows "162.42500 NOAA CH 4", WWG24 Puget Sound Marine)** comes in best for Greg. Use it in the first-use zone/channel
   walkthrough, and say to try other WX channels if it doesn't come in.
 - FCC license download: Greg's problem was a **pop-up/ad blocker**, not a VPN or iCloud Private Relay.

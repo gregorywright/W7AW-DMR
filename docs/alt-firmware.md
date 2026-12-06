@@ -84,6 +84,12 @@ Firmware variants offered: **Full**, **Multimode** (FM, DMR, P25, NXDN, YSF) and
 means it's in update mode. Usually the flasher asks you to power-cycle the radio and loads its own loader through the boot ROM.
 Update mode is the fallback route ("Use Factory Update Mode", about 2.5 minutes).
 
+**LED colours differ between radios.** For the Back Up step the flasher's text says that, once it catches the radio,
+the screen stays dark and the top LED blinks **yellow**. On one DM-32UV (stock `DM32.NRF.01.049`, 2026-12-06) the LED
+blinked **green** instead. If your LED is green or yellow, the screen is dark and the page shows progress, carry on.
+(The Baofeng factory update mode, PTT + SK1 at power-on, also shows a green LED. If you held keys at power-on, stop and
+restart without holding any.)
+
 **Steps (web flasher):**
 1. Back up the radio's codeplug and settings with Baofeng's CPS first, so you can return to stock.
 2. In the flasher, make **its** backup and keep the ZIP. It holds the stock data flash, and the codeplug converter reads it.
@@ -113,6 +119,37 @@ and the stock contact database.
 
 **Practical approach:** decide which zones you need first (for example your metro area), cut the codeplug to fit
 under 1024 channels, then convert. Rebuild scan lists and key assignments on the new firmware.
+
+## Field report: one install (2026-12-06)
+
+DM-32UV with stock `DM32.NRF.01.049`, CH340 cable, web flasher in Chrome on macOS, release `v2026.12.05-31479366`
+**Multimode**, codec taken from the radio ("version 049").
+- Backup and install both worked over the CH340 cable, despite the flasher's CH340 warning.
+- **Don't use "Use a Stock File Instead" unless the stock file is your radio's own family.** Baofeng's public ZIP is the
+  `01.L01.048` build. For an NRF radio, let the flasher read the radio's program memory instead, so that "Restore original
+  firmware" puts back the right family.
+- After install, the flasher carries the stock codeplug over, cut down to 1024 channels / 68 zones. Writing a trimmed
+  codeplug (built with `tools/stock_to_yaml.py`) from the Codeplug Editor replaced it, verified, without a restart.
+- Working on the radio: keys as RadioFoundry documents them, NOAA receive, FM repeater, **airband AM receive** (an aircraft
+  on approach heard clearly), and **zone scan** of an airband zone.
+- **Unplug the programming cable to hear the speaker.** The plug takes over the speaker/mic jack.
+- DMR voice works (parrot echo readable, slightly scratchy). Radio reported **`rf A`**.
+
+### Reading rf A / rf B when the build has no Diagnostics page
+
+The flasher's standard builds turn `DIAG` off (see the release `.json`, `off` list), so **OK, 6, 7 / Tools → Diagnostics** isn't
+on the radio. The same text is available over the programming cable through the debug link (`DEBUGLINK` is on). This is
+read-only and sends nothing on air. With the radio on and the cable in (close any flasher or editor tab using the port):
+
+```sh
+python3 -m venv .venv && .venv/bin/pip install pyserial
+curl -LO https://raw.githubusercontent.com/RadioFoundry/RadioFoundry/e89121e9/tools/rfoundry_debug.py   # match the firmware's base
+.venv/bin/python -c "from rfoundry_debug import DebugLink
+with DebugLink(port='/dev/cu.usbserial-XXXX') as l: print(*l.diag()[1], sep='\n')"   # Windows: port='COM4'
+```
+
+Look for a line ending in `rf A` or `rf B` (e.g. `iqinv 1 rf A`). DM32-nxdn-p25's `tools/capture_rx.py` reads the same
+line and records receive counters for bug reports.
 
 ## Risks to know
 
