@@ -7,6 +7,15 @@ The readers are mostly older hams, so **legibility comes first**. Keep text larg
 (about 11 pt minimum in tables and 13 pt or more for body text) and never shrink fonts to make content fit.
 Split or trim the content instead.
 
+## Project goal (Greg, 2026-12-06)
+
+Keep this repo **useful to any DM-32UV owner**, especially other W7AW members, who points an AI agent at it to get
+help building and installing codeplugs, or moving to the open firmware. **Committed files stay generic:** Baofeng DM-32UV
+facts, how-tos, format notes and tools that work for anyone. **Nothing tied to one person's setup gets committed**
+(their firmware version, file names, personal channels or one-off scripts). That goes in `local/`, which git ignores.
+Greg's own plans and scripts live in `local/` (for example `local/PLAN-greg-alt-firmware.md`, `local/add_airband.py`).
+Some older sections below still describe Greg's setup. They're due to be generalized or moved to `local/`.
+
 ## Repository
 
 Git repo, remote `origin` = <https://github.com/gregorywright/W7AW-DMR> (**public**). Generated `build/` files, `__pycache__`
@@ -25,6 +34,8 @@ and the Baofeng manual are ignored. Don't commit anything private: the repo is p
 | `GETTING-STARTED-PLAN.md` | Plan and content decisions for the new Getting Started sheet (not built yet) |
 | `docs/` | Baofeng DM-32UV user manual PDF (2025-02-10) and a `pdftotext` copy, used for fact-checking. **Not in git** (Baofeng's copyright). `docs/README.md` explains how to download them |
 | `README.md` | GitHub landing page |
+| `docs/alt-firmware.md` | Research notes on the open firmware (RadioFoundry / DM32-nxdn-p25): AMBE codec, radio families, rf A/B, releases, installing, codeplug limits and conversion |
+| `local/` | **Git-ignored.** Personal plans and scripts for one person's radio |
 | `build/` | Generated files. Safe to delete. |
 
 Rebuild with `./make.sh`, or `./make.sh path/to/other.data` for a different codeplug.
