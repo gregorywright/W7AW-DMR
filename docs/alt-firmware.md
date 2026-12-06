@@ -121,3 +121,36 @@ under 1024 channels, then convert. Rebuild scan lists and key assignments on the
 - Keys work differently from stock (RadioFoundry `docs/user/23-radios.md`, "DM-32UV keys"). For example, SK1 = Monitor and
   SK2 = A/B by default.
 - On the DM-32UV, RadioFoundry hasn't checked these yet: scan, emergency, roaming and VOX (as of its radio reference).
+
+## Sharing a codeplug
+
+**Share the YAML file, not a `.bin`.**
+
+| Format | Tie to the firmware version | Use for |
+|---|---|---|
+| **YAML** (qdmr-style, with an optional `radioFoundry` block) | Loose. Its spec (RadioFoundry `docs/spec/qdmr-yaml.md`) round-trips with qdmr, and keys an editor doesn't know are ignored | **Sharing** |
+| CSV export | Loose | Channel lists. A bug that dropped P25 data on CSV export was fixed 2026-12-05 (DM32-nxdn-p25 #264), so prefer YAML |
+| `.bin` codeplug image / radio read-back | Tight. Use the editor from the **same release** as the firmware. RadioFoundry plans a new "native" storage format | Your own backups |
+
+Encryption keys are never exported. Radio-wide settings (keys, display, squelch defaults) aren't in the codeplug.
+DM32-nxdn-p25's `tools/clone_settings.py` copies those between radios.
+
+### Remove your DMR ID before sharing
+
+A codeplug carries **your DMR ID and callsign**. Replace them with placeholders before you give the file to anyone:
+
+- **When converting from a stock codeplug:** add `--anonymous` to `tools/stock_to_yaml.py`. It writes DMR ID `0` and
+  callsign `MYCALL`.
+- **In a YAML file you already have:** find the `radioIDs:` section near the top and change the default ID, the one
+  `settings: defaultID:` names (usually `id1`):
+  ```yaml
+  radioIDs:
+    - dmr: {id: id1, name: MYCALL, number: 0}
+  ```
+  Delete any other `- dmr:` entries under `radioIDs` if they hold your own IDs. Then search the file for your ID
+  number and callsign to make sure they're gone.
+- **In the Codeplug Editor:** open the **Radio** tab, set **DMR ID** to `0` and the radio name to `MYCALL`, then use
+  **Save** to write a new YAML file. Check the Channels tab's per-channel DMR ID column, if shown, for overrides.
+
+**The person receiving the file** sets their own ID the same way. The editor's Problems tab warns "The radio has no
+DMR ID" until they do. Also get the codeplug author's permission before you redistribute a codeplug built from theirs.

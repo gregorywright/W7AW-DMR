@@ -2,7 +2,9 @@
 """Convert a Baofeng DM-32UV stock CPS codeplug (.data) into a qdmr-style YAML codeplug that the open-firmware
 Codeplug Editor (RadioFoundry / DM32-nxdn-p25) opens. See docs/alt-firmware.md and RadioFoundry docs/spec/qdmr-yaml.md.
 
-  stock_to_yaml.py IN.data OUT.yaml [--zones FILE] [--dmr-id N] [--callsign CALL] [--rx-only "NAME=MHz" ...]
+  stock_to_yaml.py IN.data OUT.yaml [--zones FILE] [--dmr-id N] [--callsign CALL] [--anonymous] [--rx-only "NAME=MHz" ...]
+
+--anonymous    write a placeholder radio ID (0, "MYCALL") instead of the one in the file: use it for a codeplug you share.
 
 --zones FILE   keep only the zones whose names are listed in FILE, one per line, in that order ('#' starts a comment).
                Without it, every zone is kept. RadioFoundry's limits: 1024 channels, 68 zones, 80 channels a zone.
@@ -55,6 +57,7 @@ def main():
     ap.add_argument('src'); ap.add_argument('dst')
     ap.add_argument('--zones'); ap.add_argument('--dmr-id', type=int, default=0)
     ap.add_argument('--callsign', default='')
+    ap.add_argument('--anonymous', action='store_true', help='placeholder DMR ID 0 and callsign MYCALL, for sharing')
     ap.add_argument('--rx-only', action='append', default=[])
     a = ap.parse_args()
 
@@ -92,8 +95,11 @@ def main():
     contacts = sorted(set(tg_of.values()))
     cid = {i: f'cont{k}' for k, i in enumerate(contacts, 1)}
     rid = D.radio_id(d) or (0, '')
-    a.dmr_id = a.dmr_id or rid[0]
-    a.callsign = a.callsign or rid[1]
+    if a.anonymous:
+        a.dmr_id, a.callsign = 0, 'MYCALL'
+    else:
+        a.dmr_id = a.dmr_id or rid[0]
+        a.callsign = a.callsign or rid[1]
 
     nch = len(used) + len(extra)
     problems = []
