@@ -12,3 +12,5 @@ docs/*.pdf
 docs/manual.txt
 # The club codeplug is not published here: download it from the W7AW codeplug page (see README.md)
 codeplug/*.data
+# Personal, setup-specific scripts and files: never committed
+local/

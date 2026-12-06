@@ -134,6 +134,19 @@ Make edits in the Baofeng CPS.
 - **Radio settings** (spec block 0x04) are the page at `0x5000`. Key functions are bytes `+0x87..+0x8a`
   (SK1 short/long, SK2 short/long) and `+0x8d..+0x90` (P1, P2). Long-press time is `+0x93`.
   The enum is in `tools/decode.py`.
+- **Learned by diffing CPS saves (2026-12-05):** save a file, make one known change in the CPS, save again, compare bytes.
+  - **No checksum.** Adding a channel changes only its record and the u16 channel count at `0x21000`.
+  - **New channels are appended** at the next record slot. Existing channel numbers don't move.
+  - **Airband (108–136 MHz) is accepted** as an analog channel. There's no separate AM flag in the record.
+    Channel byte `+0x18` bit 3 = **Forbid TX** (set it for receive-only channels). The CPS fills TX with a 400.000
+    placeholder, which is harmless while TX is forbidden.
+  - **Channel byte `+0x19`**: bit 7 = bandwidth, bit 6 = scan add (per the spec); **low bits = the channel's scan-list
+    number** (1-based; 0 = none).
+  - **Scan lists** are on page `0x8000`: count byte at `+0`, 57-byte records at `57*N-56`, name in `+0x00..0x0A`,
+    **members from `+0x1A` as u16 LE channel numbers**, at most 16, ended by `0x0000`. `+0x0B` went from 1 to 2 when one
+    member was added, so it may be members + 1 (unconfirmed). Per the spec, preserve `+0x15..0x19` exactly.
+  - **At most 32 scan lists.** A codeplug that already has 32 needs one deleted before a new one can be added.
+  - Scanning works on channels that aren't in any zone.
 - The channel-to-talkgroup link was not decoded. The sheet takes the talkgroup from the
   channel name instead (`"Seattle 1 SWE"` &rarr; talkgroup `Seattle 1` + zone suffix `SWE`).
   SeattleDMR codeplugs follow this naming.
